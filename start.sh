@@ -8,9 +8,38 @@ SERVICE="muse2gate"
 DIR="muse2gate"
 PORT_APP=8080
 
+# Cek semua dependensi, pasang yang belum ada
+pasang() {
+  local s=""
+  [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null && s="sudo"
+  if command -v pkg >/dev/null && [ -n "${TERMUX_VERSION:-}" ]; then pkg install -y "$@"
+  elif command -v apt-get >/dev/null; then $s apt-get update && $s apt-get install -y "$@"
+  elif command -v dnf >/dev/null; then $s dnf install -y "$@"
+  elif command -v apk >/dev/null; then $s apk add "$@"
+  elif command -v pacman >/dev/null; then $s pacman -Sy --noconfirm "$@"
+  elif command -v brew >/dev/null; then brew install "$@"
+  else echo "Pasang manual dulu: $*"; return 1
+  fi
+}
+
+kurang=()
 for c in git openssl; do
-  command -v "$c" >/dev/null || { echo "Butuh '$c', pasang dulu."; exit 1; }
+  command -v "$c" >/dev/null || kurang+=("$c")
 done
+if ! command -v railway >/dev/null && ! command -v npm >/dev/null; then
+  if [ -n "${TERMUX_VERSION:-}" ] || command -v brew >/dev/null; then kurang+=(nodejs); else kurang+=(nodejs npm); fi
+fi
+[ "${#kurang[@]}" -eq 0 ] || pasang "${kurang[@]}"
+
+if ! command -v railway >/dev/null; then
+  npm install -g @railway/cli || { echo "Gagal pasang Railway CLI. Coba: sudo npm install -g @railway/cli"; exit 1; }
+fi
+
+for c in git openssl railway; do
+  command -v "$c" >/dev/null || { echo "'$c' masih belum ada. Pasang manual dulu."; exit 1; }
+done
+
+railway whoami >/dev/null 2>&1 || railway login --browserless
 
 [ -d "$DIR/.git" ] || git clone --depth 1 https://github.com/h4rcakedv/muse2gate.git "$DIR"
 cd "$DIR"

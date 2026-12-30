@@ -4,12 +4,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 ENV UV_PYTHON_INSTALL_DIR=/opt/python \
+    UV_PYTHON=3.12 \
     MUSE_CONNECT_DATA_DIR=/data \
     MUSE2GATE_LANGUAGE=id
 
 RUN git clone --depth 1 https://github.com/h4rcakedv/muse2gate.git /app
 WORKDIR /app
 RUN cd web && npm ci && npm run build
-RUN uv sync --locked --no-dev
+RUN uv sync --no-dev
 
-CMD ["sh", "-c", "exec uv run --locked --no-dev muse2gate run --host 0.0.0.0 --port ${PORT:-8080}"]
+CMD ["sh", "-c", "exec /app/.venv/bin/muse2gate run --host 0.0.0.0 --port ${PORT:-8080}"]
